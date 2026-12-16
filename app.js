@@ -117,7 +117,6 @@ const I18N = {
     "lang.th": "ภาษาไทย",
     "lang.en": "ภาษาอังกฤษ",
     "footer.name": "กนกพัฒน์ โพธิ (Kanokphat Pothi)",
-    "footer.address": "43/922 ปากเกร็ดวิลเล็จ ต.บางพูด อ.ปากเกร็ด จ.นนทบุรี 11120",
   },
   en: {
     "nav.projects": "Projects",
@@ -155,7 +154,6 @@ const I18N = {
     "lang.th": "Thai",
     "lang.en": "English",
     "footer.name": "Kanokphat Pothi",
-    "footer.address": "43/922 Pak Kret Village, Bang Phut, Pak Kret, Nonthaburi 11120",
   },
 };
 

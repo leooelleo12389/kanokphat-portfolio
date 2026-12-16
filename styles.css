@@ -733,12 +733,6 @@ main, header, footer {
   display: block;
   color: var(--text);
   font-size: 0.96rem;
-  margin-bottom: 0.2rem;
-}
-
-.footer-address {
-  margin: 0;
-  font-size: 0.85rem;
 }
 
 .footer-links {
