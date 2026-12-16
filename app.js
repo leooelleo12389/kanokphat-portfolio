@@ -112,7 +112,7 @@ const I18N = {
     "skills.education": "การศึกษา (Education)",
     "edu.degree": "วิศวกรรมศาสตรบัณฑิต สาขาวิศวกรรมคอมพิวเตอร์ (กำลังศึกษา ชั้นปีที่ 3)",
     "edu.school":
-      "สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง วิทยาเขตชุมพรเขตรอุดมศักดิ์ (KMITL) · พ.ศ. 2567 – ปัจจุบัน · GPA 2.72",
+      "สถาบันเทคโนโลยีพระจอมเกล้าเจ้าคุณทหารลาดกระบัง วิทยาเขตชุมพรเขตรอุดมศักดิ์ (KMITL) · พ.ศ. 2567 – ปัจจุบัน",
     "skills.languages": "ภาษา (Languages)",
     "lang.th": "ภาษาไทย",
     "lang.en": "ภาษาอังกฤษ",
@@ -149,7 +149,7 @@ const I18N = {
     "skills.education": "Education",
     "edu.degree": "B.Eng. in Computer Engineering (3rd Year Undergraduate)",
     "edu.school":
-      "King Mongkut's Institute of Technology Ladkrabang, Prince of Chumphon Campus (KMITL) · 2024 – Present · GPA 2.72",
+      "King Mongkut's Institute of Technology Ladkrabang, Prince of Chumphon Campus (KMITL) · 2024 – Present",
     "skills.languages": "Languages",
     "lang.th": "Thai",
     "lang.en": "English",
