@@ -519,9 +519,275 @@ async function switchLanguageWithOceanWave(triggerBtn) {
   }, 220);
 }
 
+const INTRO_SESSION_KEY = "kanokphat_intro_seen_v1";
+
+function createIntroCursorEl(fillColor) {
+  const el = document.createElement("div");
+  el.className = "intro-cursor";
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 3.5L19.5 11.2L12.6 13.4L9.8 20.2L4.5 3.5Z" fill="${fillColor}" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+  return el;
+}
+
+function spawnClickRipple(layer, x, y, color) {
+  const ripple = document.createElement("div");
+  ripple.className = "intro-ripple";
+  ripple.style.setProperty("--rx", `${x}px`);
+  ripple.style.setProperty("--ry", `${y}px`);
+  ripple.style.setProperty("--ripple-color", color);
+  layer.appendChild(ripple);
+  ripple.addEventListener("animationend", () => ripple.remove(), { once: true });
+}
+
+function spawnDragBox(layer, rect) {
+  const box = document.createElement("div");
+  box.className = "intro-drag-box";
+  box.style.left = `${rect.left}px`;
+  box.style.top = `${rect.top}px`;
+  box.style.width = `${rect.width}px`;
+  box.style.height = `${rect.height}px`;
+  layer.appendChild(box);
+  box.addEventListener("animationend", () => box.remove(), { once: true });
+}
+
+function initFirstVisitIntro() {
+  try {
+    if (sessionStorage.getItem(INTRO_SESSION_KEY) === "1") return;
+  } catch {
+    return;
+  }
+
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    try { sessionStorage.setItem(INTRO_SESSION_KEY, "1"); } catch {}
+    return;
+  }
+
+  if (window.scrollY > 240) {
+    try { sessionStorage.setItem(INTRO_SESSION_KEY, "1"); } catch {}
+    return;
+  }
+
+  try { sessionStorage.setItem(INTRO_SESSION_KEY, "1"); } catch {}
+
+  const groups = {
+    navbar: [document.querySelector(".navbar")].filter(Boolean),
+    headline: [document.querySelector(".availability"), document.querySelector(".hero-title")].filter(Boolean),
+    subtitle: [document.querySelector(".hero-role"), document.querySelector(".hero-summary")].filter(Boolean),
+    portrait: [document.querySelector(".polaroid-card")].filter(Boolean),
+    cta: [document.querySelector(".hero-actions"), document.querySelector(".hero-meta-strip")].filter(Boolean),
+  };
+
+  const allHidden = Object.values(groups).flat();
+  if (!allHidden.length) return;
+
+  // Hide above-the-fold elements using GPU-only properties
+  allHidden.forEach((el) => {
+    el.style.opacity = "0";
+    el.style.transform = "translate3d(0, 12px, 0) scale(0.97)";
+    el.style.willChange = "transform, opacity";
+  });
+
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+
+  const getTargetPoint = (el, rx = 0.5, ry = 0.5) => {
+    if (!el) return { x: vw * 0.5, y: vh * 0.4, rect: null };
+    const r = el.getBoundingClientRect();
+    return {
+      x: Math.max(16, Math.min(vw - 24, r.left + r.width * rx)),
+      y: Math.max(16, Math.min(vh - 24, r.top + r.height * ry)),
+      rect: r,
+    };
+  };
+
+  const layer = document.createElement("div");
+  layer.className = "intro-cursor-layer";
+  document.body.appendChild(layer);
+
+  const c1 = createIntroCursorEl("#2563eb");
+  const c2 = createIntroCursorEl("#09090b");
+  const c3 = createIntroCursorEl("#0284c7");
+  layer.append(c1, c2, c3);
+
+  const activeRafs = new Set();
+  const activeTimers = new Set();
+  let finished = false;
+
+  const revealGroup = (els, isPortrait = false) => {
+    els.forEach((el) => {
+      el.style.transition = isPortrait
+        ? "opacity 360ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1)"
+        : "opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), transform 360ms cubic-bezier(0.22, 1, 0.36, 1)";
+      el.style.opacity = "1";
+      el.style.transform = "translate3d(0, 0, 0) scale(1)";
+    });
+  };
+
+  const cleanup = (instant = false) => {
+    if (finished) return;
+    finished = true;
+    activeRafs.forEach((id) => cancelAnimationFrame(id));
+    activeTimers.forEach((id) => clearTimeout(id));
+    activeRafs.clear();
+    activeTimers.clear();
+    window.removeEventListener("pointerdown", onSkip);
+    window.removeEventListener("keydown", onSkipKey);
+
+    allHidden.forEach((el) => {
+      if (instant) {
+        el.style.transition = "opacity 160ms ease, transform 160ms ease";
+      }
+      el.style.opacity = "1";
+      el.style.transform = "translate3d(0, 0, 0) scale(1)";
+    });
+
+    setTimeout(() => {
+      allHidden.forEach((el) => {
+        el.style.opacity = "";
+        el.style.transform = "";
+        el.style.transition = "";
+        el.style.willChange = "";
+      });
+      layer.remove();
+    }, instant ? 180 : 380);
+  };
+
+  const onSkip = () => cleanup(true);
+  const onSkipKey = (e) => {
+    if (e.key === "Escape") cleanup(true);
+  };
+  window.addEventListener("pointerdown", onSkip, { once: true });
+  window.addEventListener("keydown", onSkipKey);
+
+  const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  const glideCurved = (cursorEl, from, to, ctrl, duration, { fadeOut = false, clickScale = false } = {}) =>
+    new Promise((resolve) => {
+      if (finished) return resolve();
+      const start = performance.now();
+      const step = (now) => {
+        if (finished) return resolve();
+        const raw = Math.min(1, (now - start) / duration);
+        const t = easeInOutCubic(raw);
+        const inv = 1 - t;
+        const x = inv * inv * from.x + 2 * inv * t * ctrl.x + t * t * to.x;
+        const y = inv * inv * from.y + 2 * inv * t * ctrl.y + t * t * to.y;
+        const scale = clickScale && raw > 0.85 ? 0.84 : 1;
+        cursorEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale})`;
+        if (fadeOut) {
+          cursorEl.style.opacity = String(Math.max(0, 1 - raw * 1.15));
+        }
+        if (raw < 1) {
+          const id = requestAnimationFrame(step);
+          activeRafs.add(id);
+        } else {
+          resolve();
+        }
+      };
+      const id = requestAnimationFrame(step);
+      activeRafs.add(id);
+    });
+
+  const wait = (ms) =>
+    new Promise((resolve) => {
+      if (finished) return resolve();
+      const id = setTimeout(resolve, ms);
+      activeTimers.add(id);
+    });
+
+  // Compute live responsive coordinates
+  const pNav = getTargetPoint(groups.navbar[0], 0.35, 0.55);
+  const pTitle = getTargetPoint(groups.headline[1] || groups.headline[0], 0.25, 0.5);
+  const pSub = getTargetPoint(groups.subtitle[1] || groups.subtitle[0], 0.32, 0.45);
+  const pPortrait = getTargetPoint(groups.portrait[0], 0.5, 0.45);
+  const pCta = getTargetPoint(groups.cta[0], 0.22, 0.5);
+
+  // Initial off-screen positions
+  const c1Start = { x: -30, y: 18 };
+  const c2Start = { x: -36, y: Math.min(vh * 0.48, 360) };
+  const c3Start = { x: vw + 36, y: Math.min(vh * 0.3, 240) };
+
+  c1.style.transform = `translate3d(${c1Start.x}px, ${c1Start.y}px, 0)`;
+  c2.style.transform = `translate3d(${c2Start.x}px, ${c2Start.y}px, 0)`;
+  c3.style.transform = `translate3d(${c3Start.x}px, ${c3Start.y}px, 0)`;
+
+  // Cursor 1: Navbar -> CTA buttons -> exit bottom-left (~1.95s)
+  const runC1 = async () => {
+    await glideCurved(c1, c1Start, pNav, { x: pNav.x * 0.45, y: pNav.y + 42 }, 360, { clickScale: true });
+    if (finished) return;
+    spawnClickRipple(layer, pNav.x, pNav.y, "#2563eb");
+    revealGroup(groups.navbar);
+    await wait(380);
+    await glideCurved(c1, pNav, pCta, { x: pNav.x - 90, y: (pNav.y + pCta.y) * 0.55 }, 480, { clickScale: true });
+    if (finished) return;
+    spawnClickRipple(layer, pCta.x, pCta.y, "#2563eb");
+    revealGroup(groups.cta);
+    await wait(200);
+    await glideCurved(
+      c1,
+      pCta,
+      { x: -48, y: vh + 36 },
+      { x: pCta.x * 0.4, y: pCta.y + 90 },
+      420,
+      { fadeOut: true }
+    );
+  };
+
+  // Cursor 2: Headline -> Subtitle/Summary -> exit left (~1.95s)
+  const runC2 = async () => {
+    await wait(160);
+    await glideCurved(c2, c2Start, pTitle, { x: pTitle.x * 0.4, y: pTitle.y - 56 }, 420, { clickScale: true });
+    if (finished) return;
+    spawnClickRipple(layer, pTitle.x, pTitle.y, "#09090b");
+    revealGroup(groups.headline);
+    await wait(180);
+    await glideCurved(c2, pTitle, pSub, { x: pSub.x + 65, y: (pTitle.y + pSub.y) * 0.5 }, 360, { clickScale: true });
+    if (finished) return;
+    spawnClickRipple(layer, pSub.x, pSub.y, "#09090b");
+    revealGroup(groups.subtitle);
+    await wait(240);
+    await glideCurved(
+      c2,
+      pSub,
+      { x: -48, y: pSub.y - 40 },
+      { x: pSub.x * 0.45, y: pSub.y + 50 },
+      420,
+      { fadeOut: true }
+    );
+  };
+
+  // Cursor 3: Portrait with drag-box outline -> exit top-right (~1.9s)
+  const runC3 = async () => {
+    await wait(320);
+    const pCorner = pPortrait.rect
+      ? { x: Math.min(vw - 24, pPortrait.rect.right - 14), y: Math.min(vh - 24, pPortrait.rect.bottom - 14) }
+      : pPortrait;
+    await glideCurved(c3, c3Start, pPortrait, { x: (c3Start.x + pPortrait.x) * 0.5, y: pPortrait.y - 70 }, 460, { clickScale: true });
+    if (finished) return;
+    if (pPortrait.rect) {
+      spawnDragBox(layer, pPortrait.rect);
+    } else {
+      spawnClickRipple(layer, pPortrait.x, pPortrait.y, "#0284c7");
+    }
+    revealGroup(groups.portrait, true);
+    await glideCurved(c3, pPortrait, pCorner, { x: pCorner.x + 12, y: pPortrait.y + 12 }, 300);
+    await wait(260);
+    await glideCurved(
+      c3,
+      pCorner,
+      { x: vw + 48, y: -36 },
+      { x: vw - 40, y: pCorner.y * 0.45 },
+      440,
+      { fadeOut: true }
+    );
+  };
+
+  Promise.all([runC1(), runC2(), runC3()]).then(() => cleanup(false));
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initSpotlight();
   applyLanguage();
+  initFirstVisitIntro();
 
   const langBtn = document.getElementById("lang-toggle");
   langBtn.addEventListener("click", () => {
