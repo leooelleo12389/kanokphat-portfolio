@@ -346,13 +346,175 @@ async function copyTextToClipboard(text) {
   return copied;
 }
 
+let isSwitchingLang = false;
+
+const WAVE_TEXT_SELECTOR = [
+  ".nav-links a",
+  ".availability",
+  ".hero-title",
+  ".hero-summary",
+  ".hero-actions .btn",
+  ".hero-meta-strip",
+  ".polaroid-name",
+  ".section-title",
+  ".search-box",
+  ".project-title",
+  ".project-role",
+  ".project-desc",
+  ".card-link",
+  ".exp-period",
+  ".exp-role",
+  ".exp-company",
+  ".exp-desc",
+  ".sheet-key",
+  ".sheet-text strong",
+  ".sheet-text p",
+  ".chip",
+  ".footer-name",
+].join(", ");
+
+function spawnShockwaveRing(layer, x, y, maxScale, variant) {
+  const ring = document.createElement("div");
+  ring.className = `shockwave-ring shockwave-ring--${variant}`;
+  ring.style.setProperty("--wx", `${x}px`);
+  ring.style.setProperty("--wy", `${y}px`);
+  ring.style.setProperty("--max-scale", String(maxScale));
+  layer.appendChild(ring);
+  ring.addEventListener("animationend", () => ring.remove(), { once: true });
+}
+
+function getWaveTargets() {
+  const vh = window.innerHeight || 900;
+  return Array.from(document.querySelectorAll(WAVE_TEXT_SELECTOR)).filter((el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && rect.bottom > -240 && rect.top < vh + 240;
+  });
+}
+
+async function switchLanguageWithShockwave(triggerBtn) {
+  if (isSwitchingLang) return;
+
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    currentLang = currentLang === "th" ? "en" : "th";
+    applyLanguage();
+    return;
+  }
+
+  isSwitchingLang = true;
+
+  const btnRect = triggerBtn.getBoundingClientRect();
+  const originX = btnRect.left + btnRect.width / 2;
+  const originY = btnRect.top + btnRect.height / 2;
+  const maxDist = Math.hypot(
+    Math.max(originX, window.innerWidth - originX),
+    Math.max(originY, window.innerHeight - originY)
+  );
+  const maxScale = Math.ceil((maxDist * 2.25) / 24);
+
+  const layer = document.createElement("div");
+  layer.className = "shockwave-layer";
+  document.body.appendChild(layer);
+
+  // Button recoil pulse
+  triggerBtn.classList.remove("is-pulsing");
+  void triggerBtn.offsetWidth;
+  triggerBtn.classList.add("is-pulsing");
+
+  // Phase 1: Strong shockwave blowing current text outward
+  spawnShockwaveRing(layer, originX, originY, maxScale, "strong");
+
+  const outTargets = getWaveTargets();
+  const outAnims = outTargets.map((el) => {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const dx = cx - originX;
+    const dy = cy - originY;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const push = 46;
+    const tilt = (ux >= 0 ? 1 : -1) * (2.5 + Math.min(dist / 350, 3));
+    const delay = Math.min(dist * 0.22, 230);
+
+    return el.animate(
+      [
+        { opacity: 1, transform: "translate3d(0, 0, 0) scale(1) rotate(0deg)", filter: "blur(0px)" },
+        {
+          opacity: 0,
+          transform: `translate3d(${(ux * push).toFixed(1)}px, ${(uy * push).toFixed(1)}px, 0) scale(0.9) rotate(${tilt.toFixed(1)}deg)`,
+          filter: "blur(5px)",
+        },
+      ],
+      {
+        duration: 240,
+        delay,
+        easing: "cubic-bezier(0.55, 0.06, 0.68, 0.19)",
+        fill: "forwards",
+      }
+    );
+  });
+
+  await Promise.all(outAnims.map((a) => a.finished.catch(() => {})));
+
+  // Swap language while text is blown out
+  currentLang = currentLang === "th" ? "en" : "th";
+  applyLanguage();
+
+  // Cancel old hold-animations on persistent DOM nodes before Wave 2
+  outAnims.forEach((a) => a.cancel());
+
+  // Phase 2: Gentle wave bringing new language text smoothly into place
+  spawnShockwaveRing(layer, originX, originY, maxScale, "gentle");
+
+  const inTargets = getWaveTargets();
+  const inAnims = inTargets.map((el) => {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const dx = cx - originX;
+    const dy = cy - originY;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const drift = 18;
+    const delay = Math.min(dist * 0.25, 260);
+
+    return el.animate(
+      [
+        {
+          opacity: 0,
+          transform: `translate3d(${(-ux * drift).toFixed(1)}px, ${(-uy * drift).toFixed(1)}px, 0) scale(0.96)`,
+          filter: "blur(3px)",
+        },
+        { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)", filter: "blur(0px)" },
+      ],
+      {
+        duration: 380,
+        delay,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "both",
+      }
+    );
+  });
+
+  await Promise.all(inAnims.map((a) => a.finished.catch(() => {})));
+  inAnims.forEach((a) => a.cancel());
+
+  setTimeout(() => {
+    layer.remove();
+    triggerBtn.classList.remove("is-pulsing");
+    isSwitchingLang = false;
+  }, 180);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initSpotlight();
   applyLanguage();
 
-  document.getElementById("lang-toggle").addEventListener("click", () => {
-    currentLang = currentLang === "th" ? "en" : "th";
-    applyLanguage();
+  const langBtn = document.getElementById("lang-toggle");
+  langBtn.addEventListener("click", () => {
+    switchLanguageWithShockwave(langBtn);
   });
 
   document.querySelectorAll(".copy-trigger").forEach((btn) => {
