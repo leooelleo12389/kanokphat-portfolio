@@ -373,14 +373,52 @@ const WAVE_TEXT_SELECTOR = [
   ".footer-name",
 ].join(", ");
 
-function spawnShockwaveRing(layer, x, y, maxScale, variant) {
-  const ring = document.createElement("div");
-  ring.className = `shockwave-ring shockwave-ring--${variant}`;
-  ring.style.setProperty("--wx", `${x}px`);
-  ring.style.setProperty("--wy", `${y}px`);
-  ring.style.setProperty("--max-scale", String(maxScale));
-  layer.appendChild(ring);
-  ring.addEventListener("animationend", () => ring.remove(), { once: true });
+function spawnOceanWave(layer, variant) {
+  const wave = document.createElement("div");
+  wave.className = `ocean-wave ocean-wave--${variant}`;
+
+  if (variant === "surge") {
+    // Layered ocean wave crest facing left (sweeping Right -> Left)
+    wave.innerHTML = `
+      <svg viewBox="0 0 400 1000" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="oceanSurgeDeep" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#0284c7" stop-opacity="0.48" />
+            <stop offset="48%" stop-color="#2563eb" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="#2563eb" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="oceanSurgeMid" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.52" />
+            <stop offset="60%" stop-color="#0ea5e9" stop-opacity="0.18" />
+            <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M90,0 C30,120 135,240 65,375 C10,490 120,620 55,750 C5,860 95,940 70,1000 L400,1000 L400,0 Z" fill="url(#oceanSurgeDeep)" />
+        <path d="M58,0 C115,130 15,255 78,390 C130,505 22,635 84,765 C128,865 38,940 62,1000 L400,1000 L400,0 Z" fill="url(#oceanSurgeMid)" />
+        <path d="M58,0 C115,130 15,255 78,390 C130,505 22,635 84,765 C128,865 38,940 62,1000" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="6" />
+        <path d="M74,0 C128,130 30,255 92,390 C142,505 38,635 98,765 C140,865 54,940 76,1000" fill="none" stroke="rgba(186,230,253,0.75)" stroke-width="3" />
+      </svg>
+    `;
+  } else {
+    // Gentle receding swell facing right (sweeping Left -> Right)
+    wave.innerHTML = `
+      <svg viewBox="0 0 400 1000" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="oceanGentleSoft" x1="100%" y1="0%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28" />
+            <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.12" />
+            <stop offset="100%" stop-color="#60a5fa" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M332,0 C282,135 375,260 318,395 C270,515 365,640 312,775 C272,875 352,945 330,1000 L0,1000 L0,0 Z" fill="url(#oceanGentleSoft)" />
+        <path d="M332,0 C282,135 375,260 318,395 C270,515 365,640 312,775 C272,875 352,945 330,1000" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+        <path d="M318,0 C270,135 360,260 304,395 C258,515 350,640 298,775 C260,875 338,945 316,1000" fill="none" stroke="rgba(186,230,253,0.55)" stroke-width="2" />
+      </svg>
+    `;
+  }
+
+  layer.appendChild(wave);
+  wave.addEventListener("animationend", () => wave.remove(), { once: true });
 }
 
 function getWaveTargets() {
@@ -391,7 +429,7 @@ function getWaveTargets() {
   });
 }
 
-async function switchLanguageWithShockwave(triggerBtn) {
+async function switchLanguageWithOceanWave(triggerBtn) {
   if (isSwitchingLang) return;
 
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -402,54 +440,36 @@ async function switchLanguageWithShockwave(triggerBtn) {
 
   isSwitchingLang = true;
 
-  const btnRect = triggerBtn.getBoundingClientRect();
-  const originX = btnRect.left + btnRect.width / 2;
-  const originY = btnRect.top + btnRect.height / 2;
-  const maxDist = Math.hypot(
-    Math.max(originX, window.innerWidth - originX),
-    Math.max(originY, window.innerHeight - originY)
-  );
-  const maxScale = Math.ceil((maxDist * 2.25) / 24);
-
+  const vw = window.innerWidth || 1280;
   const layer = document.createElement("div");
-  layer.className = "shockwave-layer";
+  layer.className = "ocean-layer";
   document.body.appendChild(layer);
 
-  // Button recoil pulse
+  // Subtle button ripple
   triggerBtn.classList.remove("is-pulsing");
   void triggerBtn.offsetWidth;
   triggerBtn.classList.add("is-pulsing");
 
-  // Phase 1: Strong shockwave blowing current text outward
-  spawnShockwaveRing(layer, originX, originY, maxScale, "strong");
+  // Wave 1: Strong ocean surge sweeping Right -> Left, washing current text away
+  spawnOceanWave(layer, "surge");
 
   const outTargets = getWaveTargets();
   const outAnims = outTargets.map((el) => {
     const r = el.getBoundingClientRect();
     const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    const dx = cx - originX;
-    const dy = cy - originY;
-    const dist = Math.hypot(dx, dy) || 1;
-    const ux = dx / dist;
-    const uy = dy / dist;
-    const push = 46;
-    const tilt = (ux >= 0 ? 1 : -1) * (2.5 + Math.min(dist / 350, 3));
-    const delay = Math.min(dist * 0.22, 230);
+    const progress = Math.max(0, Math.min(1, (vw - cx) / vw));
+    const delay = progress * 250;
 
     return el.animate(
       [
-        { opacity: 1, transform: "translate3d(0, 0, 0) scale(1) rotate(0deg)", filter: "blur(0px)" },
-        {
-          opacity: 0,
-          transform: `translate3d(${(ux * push).toFixed(1)}px, ${(uy * push).toFixed(1)}px, 0) scale(0.9) rotate(${tilt.toFixed(1)}deg)`,
-          filter: "blur(5px)",
-        },
+        { opacity: 1, transform: "translate3d(0, 0, 0) rotate(0deg) scale(1)", filter: "blur(0px)" },
+        { opacity: 0.78, transform: "translate3d(-18px, -8px, 0) rotate(-1.6deg) scale(0.98)", filter: "blur(1px)", offset: 0.35 },
+        { opacity: 0, transform: "translate3d(-66px, 6px, 0) rotate(-3.2deg) scale(0.93)", filter: "blur(5px)" },
       ],
       {
-        duration: 240,
+        duration: 300,
         delay,
-        easing: "cubic-bezier(0.55, 0.06, 0.68, 0.19)",
+        easing: "cubic-bezier(0.45, 0.05, 0.55, 0.95)",
         fill: "forwards",
       }
     );
@@ -457,40 +477,31 @@ async function switchLanguageWithShockwave(triggerBtn) {
 
   await Promise.all(outAnims.map((a) => a.finished.catch(() => {})));
 
-  // Swap language while text is blown out
+  // Swap language while swept out
   currentLang = currentLang === "th" ? "en" : "th";
   applyLanguage();
 
-  // Cancel old hold-animations on persistent DOM nodes before Wave 2
+  // Cancel Wave 1 hold animations cleanly before Wave 2
   outAnims.forEach((a) => a.cancel());
 
-  // Phase 2: Gentle wave bringing new language text smoothly into place
-  spawnShockwaveRing(layer, originX, originY, maxScale, "gentle");
+  // Wave 2: Gentle receding wave Left -> Right, floating new text smoothly into place
+  spawnOceanWave(layer, "gentle");
 
   const inTargets = getWaveTargets();
   const inAnims = inTargets.map((el) => {
     const r = el.getBoundingClientRect();
     const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    const dx = cx - originX;
-    const dy = cy - originY;
-    const dist = Math.hypot(dx, dy) || 1;
-    const ux = dx / dist;
-    const uy = dy / dist;
-    const drift = 18;
-    const delay = Math.min(dist * 0.25, 260);
+    const progress = Math.max(0, Math.min(1, cx / vw));
+    const delay = progress * 260;
 
     return el.animate(
       [
-        {
-          opacity: 0,
-          transform: `translate3d(${(-ux * drift).toFixed(1)}px, ${(-uy * drift).toFixed(1)}px, 0) scale(0.96)`,
-          filter: "blur(3px)",
-        },
-        { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)", filter: "blur(0px)" },
+        { opacity: 0, transform: "translate3d(-24px, 7px, 0) rotate(1deg) scale(0.97)", filter: "blur(3px)" },
+        { opacity: 0.96, transform: "translate3d(3px, -2px, 0) rotate(-0.3deg) scale(1)", filter: "blur(0px)", offset: 0.68 },
+        { opacity: 1, transform: "translate3d(0, 0, 0) rotate(0deg) scale(1)", filter: "blur(0px)" },
       ],
       {
-        duration: 380,
+        duration: 420,
         delay,
         easing: "cubic-bezier(0.22, 1, 0.36, 1)",
         fill: "both",
@@ -505,7 +516,7 @@ async function switchLanguageWithShockwave(triggerBtn) {
     layer.remove();
     triggerBtn.classList.remove("is-pulsing");
     isSwitchingLang = false;
-  }, 180);
+  }, 220);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -514,7 +525,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const langBtn = document.getElementById("lang-toggle");
   langBtn.addEventListener("click", () => {
-    switchLanguageWithShockwave(langBtn);
+    switchLanguageWithOceanWave(langBtn);
   });
 
   document.querySelectorAll(".copy-trigger").forEach((btn) => {
