@@ -519,10 +519,11 @@ async function switchLanguageWithOceanWave(triggerBtn) {
   }, 220);
 }
 
-function createIntroCursorEl(fillColor) {
+function createIntroCursorEl(fillColor, label) {
   const el = document.createElement("div");
   el.className = "intro-cursor";
-  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 3.5L19.5 11.2L12.6 13.4L9.8 20.2L4.5 3.5Z" fill="${fillColor}" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+  el.style.setProperty("--cursor-color", fillColor);
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 3.5L19.5 11.2L12.6 13.4L9.8 20.2L4.5 3.5Z" fill="${fillColor}" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="intro-cursor-tag">${label}</span>`;
   return el;
 }
 
@@ -556,33 +557,39 @@ function initFirstVisitIntro() {
     return;
   }
 
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+
+  const projectHead = document.querySelector("#projects .section-head");
+  const filterTabs = document.querySelector("#projects .filter-tabs");
+  const projectCards = Array.from(document.querySelectorAll("#projects-grid .project-card"));
+  const projectsVisible = projectHead && projectHead.getBoundingClientRect().top < vh + 80;
+
   const groups = {
     navbar: [document.querySelector(".navbar")].filter(Boolean),
     headline: [document.querySelector(".availability"), document.querySelector(".hero-title")].filter(Boolean),
     subtitle: [document.querySelector(".hero-role"), document.querySelector(".hero-summary")].filter(Boolean),
     portrait: [document.querySelector(".polaroid-card")].filter(Boolean),
     cta: [document.querySelector(".hero-actions"), document.querySelector(".hero-meta-strip")].filter(Boolean),
+    projectsHead: projectsVisible ? [projectHead, filterTabs].filter(Boolean) : [],
+    projectsCards: projectsVisible ? projectCards : [],
   };
 
   const allHidden = Object.values(groups).flat();
   if (!allHidden.length) return;
 
-  // Hide above-the-fold elements using GPU-only properties
   allHidden.forEach((el) => {
     el.style.opacity = "0";
-    el.style.transform = "translate3d(0, 12px, 0) scale(0.97)";
+    el.style.transform = "translate3d(0, 14px, 0) scale(0.96)";
     el.style.willChange = "transform, opacity";
   });
-
-  const vw = window.innerWidth || 1280;
-  const vh = window.innerHeight || 800;
 
   const getTargetPoint = (el, rx = 0.5, ry = 0.5) => {
     if (!el) return { x: vw * 0.5, y: vh * 0.4, rect: null };
     const r = el.getBoundingClientRect();
     return {
-      x: Math.max(16, Math.min(vw - 24, r.left + r.width * rx)),
-      y: Math.max(16, Math.min(vh - 24, r.top + r.height * ry)),
+      x: Math.max(18, Math.min(vw - 44, r.left + r.width * rx)),
+      y: Math.max(18, Math.min(vh - 36, r.top + r.height * ry)),
       rect: r,
     };
   };
@@ -591,20 +598,19 @@ function initFirstVisitIntro() {
   layer.className = "intro-cursor-layer";
   document.body.appendChild(layer);
 
-  const c1 = createIntroCursorEl("#2563eb");
-  const c2 = createIntroCursorEl("#09090b");
-  const c3 = createIntroCursorEl("#0284c7");
+  const c1 = createIntroCursorEl("#2563eb", "Layout");
+  const c2 = createIntroCursorEl("#09090b", "Copy");
+  const c3 = createIntroCursorEl("#0284c7", "Visual");
   layer.append(c1, c2, c3);
 
   const activeRafs = new Set();
   const activeTimers = new Set();
   let finished = false;
 
-  const revealGroup = (els, isPortrait = false) => {
-    els.forEach((el) => {
-      el.style.transition = isPortrait
-        ? "opacity 360ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1)"
-        : "opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), transform 360ms cubic-bezier(0.22, 1, 0.36, 1)";
+  const revealGroup = (els, { stagger = 0, duration = 420 } = {}) => {
+    els.forEach((el, idx) => {
+      const delay = idx * stagger;
+      el.style.transition = `opacity ${duration}ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, transform ${duration + 60}ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms`;
       el.style.opacity = "1";
       el.style.transform = "translate3d(0, 0, 0) scale(1)";
     });
@@ -636,7 +642,7 @@ function initFirstVisitIntro() {
         el.style.willChange = "";
       });
       layer.remove();
-    }, instant ? 180 : 380);
+    }, instant ? 180 : 480);
   };
 
   const onSkip = () => cleanup(true);
@@ -682,91 +688,92 @@ function initFirstVisitIntro() {
       activeTimers.add(id);
     });
 
-  // Compute live responsive coordinates
-  const pNav = getTargetPoint(groups.navbar[0], 0.35, 0.55);
-  const pTitle = getTargetPoint(groups.headline[1] || groups.headline[0], 0.25, 0.5);
-  const pSub = getTargetPoint(groups.subtitle[1] || groups.subtitle[0], 0.32, 0.45);
-  const pPortrait = getTargetPoint(groups.portrait[0], 0.5, 0.45);
-  const pCta = getTargetPoint(groups.cta[0], 0.22, 0.5);
+  const pNav = getTargetPoint(groups.navbar[0], 0.32, 0.55);
+  const pTitle = getTargetPoint(groups.headline[1] || groups.headline[0], 0.24, 0.5);
+  const pSub = getTargetPoint(groups.subtitle[1] || groups.subtitle[0], 0.34, 0.45);
+  const pPortraitTop = getTargetPoint(groups.portrait[0], 0.08, 0.08);
+  const pPortraitEnd = getTargetPoint(groups.portrait[0], 0.92, 0.92);
+  const pCta = getTargetPoint(groups.cta[0], 0.24, 0.5);
+  const pProjHead = projectsVisible ? getTargetPoint(groups.projectsHead[0], 0.25, 0.5) : null;
+  const pProjCard = projectsVisible && groups.projectsCards[0] ? getTargetPoint(groups.projectsCards[0], 0.45, 0.35) : null;
 
-  // Initial off-screen positions
-  const c1Start = { x: -30, y: 18 };
-  const c2Start = { x: -36, y: Math.min(vh * 0.48, 360) };
-  const c3Start = { x: vw + 36, y: Math.min(vh * 0.3, 240) };
+  const c1Start = { x: -48, y: 20 };
+  const c2Start = { x: -56, y: Math.min(vh * 0.48, 360) };
+  const c3Start = { x: vw + 48, y: Math.min(vh * 0.28, 220) };
 
   c1.style.transform = `translate3d(${c1Start.x}px, ${c1Start.y}px, 0)`;
   c2.style.transform = `translate3d(${c2Start.x}px, ${c2Start.y}px, 0)`;
   c3.style.transform = `translate3d(${c3Start.x}px, ${c3Start.y}px, 0)`;
 
-  // Cursor 1: Navbar -> CTA buttons -> exit bottom-left (~1.95s)
+  // Cursor 1 (Layout): Navbar -> CTA buttons -> Projects Header -> exit (~3.3s)
   const runC1 = async () => {
-    await glideCurved(c1, c1Start, pNav, { x: pNav.x * 0.45, y: pNav.y + 42 }, 360, { clickScale: true });
+    await glideCurved(c1, c1Start, pNav, { x: pNav.x * 0.45, y: pNav.y + 52 }, 540, { clickScale: true });
     if (finished) return;
     spawnClickRipple(layer, pNav.x, pNav.y, "#2563eb");
     revealGroup(groups.navbar);
-    await wait(380);
-    await glideCurved(c1, pNav, pCta, { x: pNav.x - 90, y: (pNav.y + pCta.y) * 0.55 }, 480, { clickScale: true });
+    await wait(520);
+
+    await glideCurved(c1, pNav, pCta, { x: pNav.x - 100, y: (pNav.y + pCta.y) * 0.55 }, 620, { clickScale: true });
     if (finished) return;
     spawnClickRipple(layer, pCta.x, pCta.y, "#2563eb");
-    revealGroup(groups.cta);
-    await wait(200);
-    await glideCurved(
-      c1,
-      pCta,
-      { x: -48, y: vh + 36 },
-      { x: pCta.x * 0.4, y: pCta.y + 90 },
-      420,
-      { fadeOut: true }
-    );
+    revealGroup(groups.cta, { stagger: 90 });
+
+    let lastPos = pCta;
+    if (pProjHead) {
+      await wait(340);
+      await glideCurved(c1, pCta, pProjHead, { x: pCta.x + 70, y: (pCta.y + pProjHead.y) * 0.5 }, 560, { clickScale: true });
+      if (finished) return;
+      spawnClickRipple(layer, pProjHead.x, pProjHead.y, "#2563eb");
+      revealGroup(groups.projectsHead, { stagger: 90 });
+      lastPos = pProjHead;
+    }
+
+    await wait(240);
+    await glideCurved(c1, lastPos, { x: -64, y: vh + 48 }, { x: lastPos.x * 0.4, y: lastPos.y + 90 }, 520, { fadeOut: true });
   };
 
-  // Cursor 2: Headline -> Subtitle/Summary -> exit left (~1.95s)
+  // Cursor 2 (Copy): Headline -> Summary -> Project Cards -> exit (~3.3s)
   const runC2 = async () => {
-    await wait(160);
-    await glideCurved(c2, c2Start, pTitle, { x: pTitle.x * 0.4, y: pTitle.y - 56 }, 420, { clickScale: true });
+    await wait(240);
+    await glideCurved(c2, c2Start, pTitle, { x: pTitle.x * 0.4, y: pTitle.y - 68 }, 580, { clickScale: true });
     if (finished) return;
     spawnClickRipple(layer, pTitle.x, pTitle.y, "#09090b");
-    revealGroup(groups.headline);
-    await wait(180);
-    await glideCurved(c2, pTitle, pSub, { x: pSub.x + 65, y: (pTitle.y + pSub.y) * 0.5 }, 360, { clickScale: true });
+    if (pTitle.rect) spawnDragBox(layer, pTitle.rect);
+    revealGroup(groups.headline, { stagger: 90 });
+    await wait(340);
+
+    await glideCurved(c2, pTitle, pSub, { x: pSub.x + 85, y: (pTitle.y + pSub.y) * 0.5 }, 540, { clickScale: true });
     if (finished) return;
     spawnClickRipple(layer, pSub.x, pSub.y, "#09090b");
-    revealGroup(groups.subtitle);
-    await wait(240);
-    await glideCurved(
-      c2,
-      pSub,
-      { x: -48, y: pSub.y - 40 },
-      { x: pSub.x * 0.45, y: pSub.y + 50 },
-      420,
-      { fadeOut: true }
-    );
+    revealGroup(groups.subtitle, { stagger: 90 });
+
+    let lastPos = pSub;
+    if (pProjCard) {
+      await wait(360);
+      await glideCurved(c2, pSub, pProjCard, { x: pSub.x - 60, y: (pSub.y + pProjCard.y) * 0.5 }, 580, { clickScale: true });
+      if (finished) return;
+      spawnClickRipple(layer, pProjCard.x, pProjCard.y, "#09090b");
+      if (pProjCard.rect) spawnDragBox(layer, pProjCard.rect);
+      revealGroup(groups.projectsCards, { stagger: 110 });
+      lastPos = pProjCard;
+    }
+
+    await wait(260);
+    await glideCurved(c2, lastPos, { x: -64, y: lastPos.y - 50 }, { x: lastPos.x * 0.45, y: lastPos.y + 60 }, 520, { fadeOut: true });
   };
 
-  // Cursor 3: Portrait with drag-box outline -> exit top-right (~1.9s)
+  // Cursor 3 (Visual): Drag-to-place Polaroid Portrait -> exit (~3.1s)
   const runC3 = async () => {
-    await wait(320);
-    const pCorner = pPortrait.rect
-      ? { x: Math.min(vw - 24, pPortrait.rect.right - 14), y: Math.min(vh - 24, pPortrait.rect.bottom - 14) }
-      : pPortrait;
-    await glideCurved(c3, c3Start, pPortrait, { x: (c3Start.x + pPortrait.x) * 0.5, y: pPortrait.y - 70 }, 460, { clickScale: true });
+    await wait(520);
+    await glideCurved(c3, c3Start, pPortraitTop, { x: (c3Start.x + pPortraitTop.x) * 0.5, y: pPortraitTop.y - 70 }, 600, { clickScale: true });
     if (finished) return;
-    if (pPortrait.rect) {
-      spawnDragBox(layer, pPortrait.rect);
-    } else {
-      spawnClickRipple(layer, pPortrait.x, pPortrait.y, "#0284c7");
-    }
-    revealGroup(groups.portrait, true);
-    await glideCurved(c3, pPortrait, pCorner, { x: pCorner.x + 12, y: pPortrait.y + 12 }, 300);
-    await wait(260);
-    await glideCurved(
-      c3,
-      pCorner,
-      { x: vw + 48, y: -36 },
-      { x: vw - 40, y: pCorner.y * 0.45 },
-      440,
-      { fadeOut: true }
-    );
+    if (pPortraitTop.rect) spawnDragBox(layer, pPortraitTop.rect);
+    await glideCurved(c3, pPortraitTop, pPortraitEnd, { x: pPortraitEnd.x - 20, y: pPortraitTop.y + 40 }, 640, { clickScale: true });
+    if (finished) return;
+    spawnClickRipple(layer, pPortraitEnd.x, pPortraitEnd.y, "#0284c7");
+    revealGroup(groups.portrait, { duration: 480 });
+    await wait(680);
+    await glideCurved(c3, pPortraitEnd, { x: vw + 64, y: -48 }, { x: vw - 30, y: pPortraitEnd.y * 0.4 }, 560, { fadeOut: true });
   };
 
   Promise.all([runC1(), runC2(), runC3()]).then(() => cleanup(false));
