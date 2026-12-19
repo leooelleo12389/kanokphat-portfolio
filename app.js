@@ -519,8 +519,6 @@ async function switchLanguageWithOceanWave(triggerBtn) {
   }, 220);
 }
 
-const INTRO_SESSION_KEY = "kanokphat_intro_seen_v1";
-
 function createIntroCursorEl(fillColor) {
   const el = document.createElement("div");
   el.className = "intro-cursor";
@@ -550,23 +548,13 @@ function spawnDragBox(layer, rect) {
 }
 
 function initFirstVisitIntro() {
-  try {
-    if (sessionStorage.getItem(INTRO_SESSION_KEY) === "1") return;
-  } catch {
-    return;
-  }
-
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    try { sessionStorage.setItem(INTRO_SESSION_KEY, "1"); } catch {}
     return;
   }
 
   if (window.scrollY > 240) {
-    try { sessionStorage.setItem(INTRO_SESSION_KEY, "1"); } catch {}
     return;
   }
-
-  try { sessionStorage.setItem(INTRO_SESSION_KEY, "1"); } catch {}
 
   const groups = {
     navbar: [document.querySelector(".navbar")].filter(Boolean),
